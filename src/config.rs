@@ -40,7 +40,7 @@ impl InsertMode {
 
     pub fn description(self) -> &'static str {
         match self {
-            InsertMode::Auto => "Types short text instantly and pastes anything longer.",
+            InsertMode::Auto => "Types short text instantly. Pastes long or multi-line text.",
             InsertMode::Type => "Types every snippet and never touches the clipboard.",
             InsertMode::Paste => "Pastes every snippet, then restores your clipboard.",
         }
@@ -49,7 +49,7 @@ impl InsertMode {
     /// Whether `text` should be pasted (true) or typed (false).
     pub fn should_paste(self, text: &str) -> bool {
         match self {
-            InsertMode::Auto => text.chars().count() > AUTO_PASTE_THRESHOLD,
+            InsertMode::Auto => text.contains('\n') || text.chars().count() > AUTO_PASTE_THRESHOLD,
             InsertMode::Type => false,
             InsertMode::Paste => true,
         }
@@ -289,6 +289,7 @@ mod tests {
     fn auto_mode_threshold() {
         assert!(!InsertMode::Auto.should_paste("https://example.com"));
         assert!(InsertMode::Auto.should_paste(&"x".repeat(AUTO_PASTE_THRESHOLD + 1)));
+        assert!(InsertMode::Auto.should_paste("line 1\nline 2"));
         assert!(InsertMode::Paste.should_paste("x"));
         assert!(!InsertMode::Type.should_paste(&"x".repeat(1000)));
     }
