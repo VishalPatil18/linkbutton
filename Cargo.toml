@@ -21,7 +21,8 @@ gpui_platform = { version = "=0.3.16", package = "gpui-pre-platform", features =
 log = "0.4.35"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard", "NSPasteboardItem", "NSApplication", "NSAppearance", "NSResponder"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSArray", "NSObject"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSArray", "NSObject", "NSError"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 tray-icon = "0.28.0"
