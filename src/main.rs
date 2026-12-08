@@ -1,63 +1,74 @@
+mod app;
 mod config;
 mod conflicts;
 mod hotkey;
+mod icon;
 mod insert;
+mod login_item;
 mod permissions;
 mod shortcut;
+mod tray;
+mod ui;
 
-use std::time::Duration;
+use gpui::{ActivationPolicy, App, QuitMode};
+use gpui_component::{Theme, ThemeMode};
 
-use core_graphics::event::{CGEvent, CGEventFlags, CGEventTapLocation};
-use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+use crate::app::AppModel;
+use crate::config::ConfigStore;
+use crate::tray::TrayAction;
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    let store = config::ConfigStore::default_location().expect("config location");
-    let cfg = store.load().expect("load config");
-    log::info!(
-        "loaded {} snippets from {}",
-        cfg.snippets.len(),
-        store.path().display()
-    );
-
-    if !permissions::is_trusted() {
-        log::warn!("Accessibility permission missing; requesting");
-        permissions::request();
-    }
-
-    let self_test = std::env::args().any(|a| a == "--self-test");
-    let (tx, rx) = async_channel::unbounded();
-    let engine = hotkey::HotkeyEngine::new(tx);
-    engine.set_bindings(cfg.bindings());
-    engine.start();
-    let inserter = insert::Inserter::spawn();
-
-    while let Ok(event) = rx.recv_blocking() {
-        log::info!("hotkey event: {event:?}");
-        match event {
-            hotkey::HotkeyEvent::StartFailed => break,
-            hotkey::HotkeyEvent::Started if self_test => post_test_shortcut(),
-            hotkey::HotkeyEvent::Fired(id) if self_test => {
-                log::info!("self-test OK: shortcut for {id} detected and swallowed");
-                break;
-            }
-            hotkey::HotkeyEvent::Fired(id) => {
-                if let Some(s) = cfg.snippet(&id) {
-                    inserter.insert(s.text.clone(), cfg.insert_mode);
-                }
-            }
-            _ => {}
+    let store = match ConfigStore::default_location() {
+        Ok(store) => store,
+        Err(e) => {
+            log::error!("{e:#}");
+            std::process::exit(1);
         }
-    }
+    };
+
+    let app = gpui_platform::application()
+        .with_assets(gpui_kit_assets::Assets)
+        .with_quit_mode(QuitMode::Explicit);
+    // Relaunching the app (Finder, Spotlight, `open`) opens Settings.
+    app.on_reopen(ui::open_settings);
+    app.run(move |cx: &mut App| {
+        // Menu bar utility: no Dock icon, no app menu, windows still allowed.
+        cx.set_activation_policy(ActivationPolicy::Accessory);
+        gpui_component::init(cx);
+        Theme::change(ThemeMode::Light, None, cx);
+
+        let model = AppModel::init(store, cx);
+        let first_run = model.read(cx).is_first_run();
+        model.update(cx, |m, cx| {
+            m.ensure_saved(cx);
+            m.sync_login_item(cx);
+        });
+
+        if let Err(e) = tray::install(cx, on_tray_action) {
+            log::error!("cannot create menu bar icon: {e:#}");
+        }
+
+        let trusted = model.read(cx).trusted;
+        if first_run || !trusted {
+            if !trusted {
+                crate::permissions::request();
+            }
+            ui::open_settings(cx);
+        }
+        log::info!("LinkButton running");
+    });
 }
 
-/// Posts a synthetic fn+⌘L (as if from hardware) to exercise the tap.
-fn post_test_shortcut() {
-    std::thread::sleep(Duration::from_millis(100));
-    let src = CGEventSource::new(CGEventSourceStateID::HIDSystemState).expect("source");
-    for down in [true, false] {
-        let ev = CGEvent::new_keyboard_event(src.clone(), 0x25, down).expect("event");
-        ev.set_flags(CGEventFlags::CGEventFlagCommand | CGEventFlags::CGEventFlagSecondaryFn);
-        ev.post(CGEventTapLocation::HID);
+fn on_tray_action(action: TrayAction, cx: &mut App) {
+    match action {
+        TrayAction::Settings => ui::open_settings(cx),
+        TrayAction::TogglePause => {
+            let model = AppModel::global(cx);
+            let paused = !model.read(cx).config.paused;
+            model.update(cx, |m, cx| m.set_paused(paused, cx));
+            tray::set_paused(paused, cx);
+        }
+        TrayAction::Quit => cx.quit(),
     }
 }
