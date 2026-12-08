@@ -1,0 +1,25 @@
+[package]
+name = "linkbutton"
+version = "0.1.0"
+edition = "2024"
+description = "macOS menu bar app that inserts saved links and text with global shortcuts"
+license = "MIT"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+dirs = "7.0.0"
+env_logger = "0.11.12"
+gpui = { version = "=0.3.16", package = "gpui-pre" }
+gpui-component = "0.13"
+log = "0.4.35"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+tray-icon = "0.28.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
