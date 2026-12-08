@@ -1,5 +1,7 @@
 mod config;
 mod conflicts;
+mod hotkey;
+mod permissions;
 mod shortcut;
 
 fn main() {
@@ -11,4 +13,20 @@ fn main() {
         cfg.snippets.len(),
         store.path().display()
     );
+
+    if !permissions::is_trusted() {
+        log::warn!("Accessibility permission missing; requesting");
+        permissions::request();
+    }
+
+    let (tx, rx) = async_channel::unbounded();
+    let engine = hotkey::HotkeyEngine::new(tx);
+    engine.set_bindings(cfg.bindings());
+    engine.start();
+    while let Ok(event) = rx.recv_blocking() {
+        log::info!("hotkey event: {event:?}");
+        if event == hotkey::HotkeyEvent::StartFailed {
+            break;
+        }
+    }
 }
