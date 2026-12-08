@@ -18,6 +18,20 @@ use crate::config::ConfigStore;
 use crate::tray::TrayAction;
 
 fn main() {
+    // Build helper used by scripts/bundle.sh: `linkbutton --write-iconset <dir>`.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--write-iconset") {
+        let Some(dir) = args.get(i + 1) else {
+            eprintln!("usage: linkbutton --write-iconset <dir>");
+            std::process::exit(2);
+        };
+        if let Err(e) = icon::write_iconset(std::path::Path::new(dir)) {
+            eprintln!("cannot write iconset: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let store = match ConfigStore::default_location() {
         Ok(store) => store,
