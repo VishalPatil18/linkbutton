@@ -37,6 +37,7 @@ fn main() {
         cx.set_activation_policy(ActivationPolicy::Accessory);
         gpui_component::init(cx);
         Theme::change(ThemeMode::Light, None, cx);
+        ui::force_light_appearance();
 
         let model = AppModel::init(store, cx);
         let first_run = model.read(cx).is_first_run();
@@ -50,7 +51,8 @@ fn main() {
         }
 
         let trusted = model.read(cx).trusted;
-        if first_run || !trusted {
+        let asked = std::env::args().any(|a| a == "--settings");
+        if first_run || !trusted || asked {
             if !trusted {
                 crate::permissions::request();
             }

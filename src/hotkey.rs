@@ -22,7 +22,7 @@ use crate::shortcut::{KEY_ESCAPE, Modifiers, Shortcut, is_modifier_key};
 
 /// Marker stored in `EVENT_SOURCE_USER_DATA` on events LinkButton synthesizes,
 /// so the tap never reacts to its own typing.
-pub const SYNTHETIC_EVENT_MARKER: i64 = 0x4C42_5554_544F_4E; // "LBUTTON"
+pub const SYNTHETIC_EVENT_MARKER: i64 = 0x004C_4255_5454_4F4E; // "LBUTTON"
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HotkeyEvent {

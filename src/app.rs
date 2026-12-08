@@ -155,6 +155,10 @@ impl AppModel {
         }
     }
 
+    pub fn config_path(&self) -> &std::path::Path {
+        self.store.path()
+    }
+
     pub fn is_first_run(&self) -> bool {
         !self.store.exists()
     }
